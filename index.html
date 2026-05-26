@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Color Diagnosis Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;600;800&display=swap');
+        body { font-family: 'Pretendard', sans-serif; letter-spacing: -0.02em; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.4s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+        .color-drape { transition: background-color 0.3s ease; }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4">
+
+    <div id="app" class="max-w-md w-full bg-white rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col relative" style="height: 850px; max-height: 95vh;">
+        
+        <!-- 게임 시작 화면 -->
+        <div id="start-screen" class="p-10 text-center my-auto flex flex-col items-center">
+            <div class="w-24 h-24 bg-gradient-to-tr from-pink-400 via-purple-400 to-indigo-400 rounded-3xl flex items-center justify-center mb-8 shadow-lg animate-pulse">
+                <i class="fas fa-gamepad text-4xl text-white"></i>
+            </div>
+            <h1 class="text-3xl font-extrabold text-gray-900 mb-4">톤 매칭 레이더</h1>
+            <p class="text-indigo-600 font-bold text-sm tracking-widest mb-2 uppercase">Personal Color Interactive Game</p>
+            <p class="text-gray-500 text-sm leading-relaxed mb-10">드레이핑 플레이와 톤 블라인드 매치 등<br>다양한 게임형 미션을 수행하며<br>진짜 내 퍼스널 컬러와 피부 타입을 진단해보세요!</p>
+            <button onclick="startGame()" class="w-full bg-slate-900 hover:bg-black text-white font-bold py-5 rounded-2xl transition shadow-xl active:scale-95">
+                게임 시작하기
+            </button>
+        </div>
+
+        <!-- 게임 진행 화면 -->
+        <div id="game-screen" class="hidden p-6 flex flex-col h-full overflow-hidden">
+            <!-- 상태 바 -->
+            <div class="mb-4 shrink-0">
+                <div class="flex justify-between items-center mb-2">
+                    <span id="game-phase" class="text-[10px] font-black text-indigo-500 uppercase tracking-[0.2em] bg-indigo-50 px-2.5 py-1 rounded-full">STAGE 1</span>
+                    <span id="game-progress" class="text-xs font-bold text-gray-400">1 / 5</span>
+                </div>
+                <div class="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
+                    <div id="game-progress-bar" class="bg-indigo-500 h-1.5 transition-all duration-500" style="width: 20%"></div>
+                </div>
+            </div>
+
+            <!-- 미션 안내 헤더 -->
+            <div class="mb-4 shrink-0">
+                <h2 id="game-instruction" class="text-lg font-bold text-gray-800 leading-snug">미션 메시지</h2>
+                <p id="game-sub-instruction" class="text-xs text-gray-400 mt-1">서브 설명</p>
+            </div>
+
+            <!-- 메인 플레이 영역 (스테이지별 가변) -->
+            <div class="flex-1 flex flex-col justify-center items-center my-4 overflow-hidden relative min-h-0">
+                
+                <!-- Stage 1 & 3: 가상 드레이핑 드래그/클릭 카드 게임 -->
+                <div id="drape-container" class="w-full h-full flex flex-col items-center justify-center hidden">
+                    <!-- 중앙 캐릭터 페이스 플레이스홀더 -->
+                    <div class="relative w-48 h-48 rounded-full border-4 border-slate-200 bg-orange-100 overflow-hidden shadow-inner flex items-center justify-center transition-colors duration-500" id="face-preview">
+                        <!-- 손, 머리카락, 피부 등 가상 실루엣 대체 그래픽 -->
+                        <div class="absolute inset-0 flex flex-col items-center justify-end">
+                            <div class="w-32 h-32 rounded-full bg-amber-500 opacity-20 border-2 border-amber-600/30"></div>
+                            <div class="w-24 h-24 rounded-full bg-white opacity-40 absolute top-4"></div>
+                        </div>
+                        <i class="fas fa-face-smile text-6xl text-amber-900/40 relative z-10"></i>
+                    </div>
+                    <!-- 가상 의상 드레이프 배경 패널 -->
+                    <div id="drape-color-bar" class="w-full h-16 rounded-2xl mt-4 color-drape shadow-md border-2 border-white"></div>
+                    <p class="text-[11px] text-gray-400 mt-2 text-center">아래 컬러 중 얼굴이 더 화사해 보이는 색을 고르세요!</p>
+                </div>
+
+                <!-- Stage 2: 톤 블라인드 매치 (색 맞추기 미션) -->
+                <div id="match-container" class="w-full h-full flex flex-col justify-center items-center hidden">
+                    <div class="text-center mb-4">
+                        <span class="text-xs font-bold text-amber-600 bg-amber-50 px-2 py-1 rounded-md">색 조화 미션</span>
+                    </div>
+                    <!-- 매칭할 목표 색상 타겟 -->
+                    <div class="flex gap-4 w-full justify-center mb-6">
+                        <div class="text-center">
+                            <div id="target-color-box" class="w-20 h-20 rounded-2xl shadow-sm border border-gray-100"></div>
+                            <span class="text-[10px] text-gray-400 mt-1 block font-bold">타겟 컬러</span>
+                        </div>
+                        <div class="flex items-center text-gray-300">
+                            <i class="fas fa-plus text-lg"></i>
+                        </div>
+                        <div class="text-center">
+                            <div id="blend-color-box" class="w-20 h-20 rounded-2xl shadow-sm border border-gray-100 bg-slate-200"></div>
+                            <span class="text-[10px] text-gray-400 mt-1 block font-bold">나의 매치</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stage 4 & 5: 피부 유수분 테스트 미션 (타이밍 탭 미니게임) -->
+                <div id="timing-container" class="w-full h-full flex flex-col justify-center items-center hidden">
+                    <div class="text-center mb-6">
+                        <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-md">기름종이 타이밍 게임</span>
+                        <p class="text-xs text-gray-500 mt-2">유분이 가장 많이 올라올 것 같은 적정 타이밍에 <br>화면 중앙을 탭하여 밀착시키세요!</p>
+                    </div>
+                    <!-- 타이밍 슬라이더 바 -->
+                    <div class="relative w-full h-8 bg-gray-100 rounded-full border-2 border-gray-200 overflow-hidden mb-4">
+                        <div class="absolute top-0 bottom-0 left-[40%] right-[40%] bg-green-400/40 border-x-2 border-green-500 z-10"></div>
+                        <div id="timing-pointer" class="absolute top-0 bottom-0 w-2 bg-indigo-600 shadow transition-all duration-75" style="left: 0%;"></div>
+                    </div>
+                    <button id="timing-trigger" onclick="catchTiming()" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm transition">
+                        지금 밀착 탭!
+                    </button>
+                    <p id="timing-result-text" class="text-xs font-bold mt-4 h-4"></p>
+                </div>
+
+            </div>
+
+            <!-- 하단 선택 옵션 플레이 카드 패널 -->
+            <div id="game-choices" class="grid grid-cols-2 gap-3 shrink-0 mt-auto">
+                <!-- 동적 렌더링 -->
+            </div>
+        </div>
+
+        <!-- 최종 진단 결과 화면 -->
+        <div id="result-screen" class="hidden flex flex-col h-full overflow-hidden">
+            <!-- 헤더 및 배경 연출 -->
+            <div id="result-header" class="p-8 pt-12 text-center text-white shrink-0 relative transition-colors duration-1000">
+                <button onclick="resetGame()" class="absolute top-6 left-6 w-9 h-9 bg-white/10 rounded-full flex items-center justify-center hover:bg-white/20">
+                    <i class="fas fa-redo-alt text-xs"></i>
+                </button>
+                <div class="flex justify-center gap-2 mb-3">
+                    <span id="res-skin-badge" class="px-2.5 py-0.5 bg-white/20 rounded-full text-[9px] font-bold tracking-widest border border-white/30 uppercase">SKIN TYPE</span>
+                </div>
+                <h2 id="result-type" class="text-3xl font-black mb-2">결과 도출 중</h2>
+                <p id="result-desc" class="text-xs opacity-90 font-medium"></p>
+            </div>
+
+            <!-- 결과 정보 카테고리 탭 -->
+            <div class="flex border-b border-gray-100 shrink-0 bg-white">
+                <button onclick="switchTab('analysis')" class="tab-btn flex-1 py-3 text-xs font-bold text-gray-400 border-b-2 border-transparent" id="tab-analysis">정밀 진단서</button>
+                <button onclick="switchTab('cosmetics')" class="tab-btn flex-1 py-3 text-xs font-bold text-gray-400 border-b-2 border-transparent" id="tab-cosmetics">화장품 가이드</button>
+                <button onclick="switchTab('styling')" class="tab-btn flex-1 py-3 text-xs font-bold text-gray-400 border-b-2 border-transparent" id="tab-styling">패션/코디</button>
+            </div>
+            
+            <!-- 콘텐츠 영역 -->
+            <div class="flex-1 overflow-y-auto p-5 bg-[#fbfcfd] custom-scrollbar">
+                
+                <!-- 탭 1: 정밀 진단서 -->
+                <div id="content-analysis" class="tab-content active space-y-4">
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                        <div class="flex items-center gap-2.5 mb-3">
+                            <div class="w-7 h-7 bg-indigo-50 rounded-lg flex items-center justify-center text-indigo-500">
+                                <i class="fas fa-palette text-xs"></i>
+                            </div>
+                            <h4 class="font-bold text-sm text-gray-900">퍼스널 컬러 분석</h4>
+                        </div>
+                        <p id="ana-color" class="text-gray-600 text-xs leading-relaxed"></p>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                        <div class="flex items-center gap-2.5 mb-3">
+                            <div class="w-7 h-7 bg-blue-50 rounded-lg flex items-center justify-center text-blue-500">
+                                <i class="fas fa-droplet text-xs"></i>
+                            </div>
+                            <h4 class="font-bold text-sm text-gray-900">피부 유형 분석 결과</h4>
+                        </div>
+                        <p id="ana-skin" class="text-gray-600 text-xs leading-relaxed"></p>
+                        <div class="mt-3 p-3.5 bg-gray-50 rounded-xl">
+                            <p class="text-[9px] font-bold text-gray-400 uppercase mb-0.5">Care Tip</p>
+                            <p id="ana-care" class="text-gray-700 text-xs font-medium"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 탭 2: 화장품 가이드 -->
+                <div id="content-cosmetics" class="tab-content space-y-4">
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                        <h4 class="text-gray-900 font-extrabold text-xs mb-3">어울리는 베스트 톤 팔레트</h4>
+                        <div id="res-palette" class="flex flex-wrap gap-2 mb-4"></div>
+                        
+                        <div class="space-y-3">
+                            <div class="flex gap-3 items-start p-3 bg-slate-50 rounded-xl">
+                                <div class="w-8 h-8 rounded-full bg-white flex items-center justify-center shadow-sm shrink-0">
+                                    <i class="fas fa-eye-dropper text-indigo-500 text-xs"></i>
+                                </div>
+                                <div>
+                                    <h5 class="text-[9px] font-bold text-gray-400 uppercase">피부 타입 맞춤형 베이스 제형</h5>
+                                    <p id="res-texture" class="text-gray-900 text-xs font-bold mt-0.5"></p>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div class="p-3 bg-slate-50 rounded-xl">
+                                    <h5 class="text-[9px] font-bold text-gray-400 uppercase">포인트 립 컬러</h5>
+                                    <p id="res-point" class="text-gray-900 text-xs font-bold mt-1"></p>
+                                </div>
+                                <div class="p-3 bg-slate-50 rounded-xl">
+                                    <h5 class="text-[9px] font-bold text-gray-400 uppercase">베스트 블러셔</h5>
+                                    <p id="res-cheek" class="text-gray-900 text-xs font-bold mt-1"></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 탭 3: 스타일링 -->
+                <div id="content-styling" class="tab-content space-y-4">
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                        <h4 class="font-bold text-xs text-gray-900 mb-2.5 flex items-center gap-2">
+                            <i class="fas fa-tshirt text-indigo-500"></i> 베스트 코디 연출
+                        </h4>
+                        <p id="sty-best" class="text-gray-600 text-xs leading-relaxed"></p>
+                    </div>
+                    <div class="bg-rose-50 p-5 rounded-2xl border border-rose-100">
+                        <h4 class="font-bold text-rose-600 mb-1.5 text-xs flex items-center gap-2">
+                            <i class="fas fa-times-circle"></i> 피해야 할 워스트 디자인/색상
+                        </h4>
+                        <p id="sty-worst" class="text-rose-800 text-xs leading-relaxed opacity-80"></p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 스테이지별 게임 리스트 구성
+        const stages = [
+            {
+                phase: "STAGE 1",
+                instruction: "내 얼굴 톤 드레이프 매칭",
+                subInstruction: "캐릭터 뒤의 배경색 중 얼굴빛이 가장 화사하게 살아나는 컬러 조합을 탭하세요.",
+                type: "drape",
+                faceColor: "#fde3cf", // 뉴트럴 베이지 스킨
+                options: [
+                    { 
+                        text: "살구 & 피치 웜 콤비", 
+                        bg: "linear-gradient(90deg, #FBD38D, #FEB2B2)", 
+                        score: { warm: 2, spring: 2 },
+                        previewBg: "#fbe4d1"
+                    },
+                    { 
+                        text: "라벤더 & 쿨 핑크 콤비", 
+                        bg: "linear-gradient(90deg, #D6BCFA, #FED7E2)", 
+                        score: { cool: 2, summer: 2 },
+                        previewBg: "#fdf0f0"
+                    }
+                ]
+            },
+            {
+                phase: "STAGE 2",
+                instruction: "톤 대비 밸런스 게임",
+                subInstruction: "타겟 컬러(중앙)를 보았을 때 본인의 눈이 덜 피로하고 안정감이 드는 톤 대비를 선택하세요.",
+                type: "match",
+                targetColor: "#9e5f38", // 차분한 브라운
+                options: [
+                    { 
+                        text: "카키 & 다크 올리브", 
+                        score: { warm: 1, autumn: 2 },
+                        blendBg: "#556B2F"
+                    },
+                    { 
+                        text: "아이시 그레이 & 차콜", 
+                        score: { cool: 1, winter: 2 },
+                        blendBg: "#e2e8f0"
+                    }
+                ]
+            },
+            {
+                phase: "STAGE 3",
+                instruction: "실버 vs 골드 광택 레이더",
+                subInstruction: "피부 위에 액세서리를 매칭했을 때, 잡티가 보정되고 맑아 보이는 광채는?",
+                type: "drape",
+                faceColor: "#fadcbc",
+                options: [
+                    { 
+                        text: "은은한 골드 체인 광택", 
+                        bg: "linear-gradient(135deg, #f6d365, #fda085)", 
+                        score: { warm: 2, spring: 1, autumn: 1 },
+                        previewBg: "#fae0cc" 
+                    },
+                    { 
+                        text: "시원한 실버 체인 광택", 
+                        bg: "linear-gradient(135deg, #cfd9df, #e2ebf0)", 
+                        score: { cool: 2, summer: 1, winter: 1 },
+                        previewBg: "#fce9ea"
+                    }
+                ]
+            },
+            {
+                phase: "STAGE 4",
+                instruction: "유분 레이더 타이밍 게임",
+                subInstruction: "기름종이를 적합한 타점에 올려 밀착시켜서 유분 분비 상태를 테스트합니다.",
+                type: "timing",
+                options: [
+                    { text: "조금만 건조해도 수분 부족 (건성 선택)", skin: "dry" },
+                    { text: "번들거리는 피지 타점 터치 (지성 선택)", skin: "oily" },
+                    { text: "복합적인 부위별 컨디션 (복합성 선택)", skin: "complex" }
+                ]
+            },
+            {
+                phase: "STAGE 5",
+                instruction: "라스트 명도 밸런스 매치",
+                subInstruction: "본인의 눈동자 테두리와 헤어 색감을 연상하며 가장 깊게 어우러지는 톤을 픽하세요.",
+                type: "match",
+                targetColor: "#1a1a1a", // 다크
+                options: [
+                    { 
+                        text: "그윽하고 분위기 있는 저명도", 
+                        score: { autumn: 2, winter: 1 },
+                        blendBg: "#4a3319"
+                    },
+                    { 
+                        text: "투명하고 화사한 고명도", 
+                        score: { spring: 2, summer: 1 },
+                        blendBg: "#fce8d5"
+                    }
+                ]
+            }
+        ];
+
+        const skinMapping = {
+            oily: {
+                name: "지성 피부 타입",
+                analysis: "플레이 결과, 유분 밸런스가 쉽게 무너지고 모공 피지 분비가 왕성하여 메이크업 지속력이 다소 떨어지는 성향입니다.",
+                care: "피지 컨트롤 파우더와 가벼운 오일프리 젤 크림을 메인으로 사용하세요.",
+                texture: "하루 종일 산뜻한 보송 매트 파운데이션 / 벨벳 블러셔"
+            },
+            dry: {
+                name: "건성 피부 타입",
+                analysis: "미세한 자극에도 쉽게 붉어지고 수분 보유 능력이 약해 하얗게 각질이 뜨거나 당김이 잦은 타입입니다.",
+                care: "세안 즉시 히알루론산 앰플과 세라마이드 오일 크림을 활용해 장벽을 지켜줍니다.",
+                texture: "투명한 수분 광채 글로우 쿠션 / 오일 베이스 치크"
+            },
+            complex: {
+                name: "복합성 피부 타입",
+                analysis: "T존 부위의 번들거림과 뺨/입가의 심한 당김이 동시다발적으로 나타나는 민감한 유수분 시소 피부입니다.",
+                care: "볼에는 촉촉한 에센스를 두껍게, 이마와 코엔 산뜻한 로션을 소량만 도포하세요.",
+                texture: "은은한 세미매트 파운데이션 / 리퀴드 수채화 치크"
+            }
+        };
+
+        const colorMapping = {
+            spring: {
+                name: "봄 웜톤 (Spring Warm)",
+                desc: "피치빛처럼 싱그럽고 발랄한 무드",
+                analysis: "노란빛이 살짝 가미되어 있고 채도가 살아있는 투명한 파스텔 색감들이 활기차고 귀여운 느낌을 배가시켜 줍니다.",
+                palette: ["#FFB7C5", "#FF7F50", "#FFD700", "#F6AD55", "#98FB98"],
+                point: "망고 틴트, 쥬시 코랄",
+                cheek: "생기 가득 살구 코랄",
+                best: "크림 화이트 상의, 파스텔 옐로우 니트 코디",
+                worst: "대비가 어두운 무광 블랙, 창백한 블루 계열",
+                bg: "#fb923c"
+            },
+            summer: {
+                name: "여름 쿨톤 (Summer Cool)",
+                desc: "싱그러운 비 온 뒤 수국 같은 깨끗함",
+                analysis: "그레이시하거나 블루가 은은하게 도는 연하고 부드러운 컬러들이 얼굴 전체의 홍조를 차분하게 보정해 줍니다.",
+                palette: ["#BEE3F8", "#FED7E2", "#D6BCFA", "#E2E8F0", "#90CDF4"],
+                point: "쿨체리 핑크, 모브 로즈",
+                cheek: "연보라색 라벤더 빔",
+                best: "페일 스카이블루 셔츠, 세미오버 실버 액세서리 코디",
+                worst: "고동색 브라운, 무거운 골드, 탁한 카키",
+                bg: "#60a5fa"
+            },
+            autumn: {
+                name: "가을 웜톤 (Autumn Warm)",
+                desc: "숲 속의 낙엽과 흙이 연상되는 깊이감",
+                analysis: "탁하면서도 고급스러운 뉴트럴 브라운과 머스타드, 브릭 톤이 얼굴의 고급스러운 골격미와 무드를 완성해 줍니다.",
+                palette: ["#C05621", "#744210", "#975A16", "#556B2F", "#A0522D"],
+                point: "말린장미 MLBB, 브릭 칠리",
+                cheek: "테라코타 누드 베이지",
+                best: "린넨 아우터, 스웨이드 자켓, 무광 골드 이어링",
+                worst: "원색 핫핑크, 은갈치 같은 고광택 실버 패션",
+                bg: "#a85d32"
+            },
+            winter: {
+                name: "겨울 쿨톤 (Winter Cool)",
+                desc: "백설공주처럼 세련된 강렬한 대조미",
+                analysis: "스펙트럼이 아주 넓어 쨍한 비비드 컬러나 반대로 얼음장 같은 극단의 모노톤 컬러들이 조화롭게 소화되는 유형입니다.",
+                palette: ["#1A202C", "#FFFFFF", "#E53E3E", "#805AD5", "#000080"],
+                point: "플럼 버건디, 딥 마젠타",
+                cheek: "투명하고 페일한 쿨 핑크",
+                best: "스트라이프 핀스트라이프 수트, 가죽 블레이저 스타일",
+                worst: "따뜻한 크림 베이지, 탁한 오렌지 계열 니트",
+                bg: "#1e1b4b"
+            }
+        };
+
+        let currentStep = 0;
+        let scores = { warm: 0, cool: 0, spring: 0, summer: 0, autumn: 0, winter: 0 };
+        let skinScores = { dry: 0, oily: 0, complex: 0 };
+        let timingInterval;
+        let timingPos = 0;
+        let timingDirection = 1;
+
+        function startGame() {
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            currentStep = 0;
+            scores = { warm: 0, cool: 0, spring: 0, summer: 0, autumn: 0, winter: 0 };
+            skinScores = { dry: 0, oily: 0, complex: 0 };
+            loadStage();
+        }
+
+        function loadStage() {
+            clearInterval(timingInterval);
+            const stage = stages[currentStep];
+            
+            // UI 단계 상태 바 업데이트
+            document.getElementById('game-phase').innerText = stage.phase;
+            document.getElementById('game-progress').innerText = `${currentStep + 1} / ${stages.length}`;
+            document.getElementById('game-progress-bar').style.width = `${((currentStep + 1) / stages.length) * 100}%`;
+            
+            // 지침 텍스트
+            document.getElementById('game-instruction').innerText = stage.instruction;
+            document.getElementById('game-sub-instruction').innerText = stage.subInstruction;
+
+            // 콘테이너 초기화
+            document.getElementById('drape-container').classList.add('hidden');
+            document.getElementById('match-container').classList.add('hidden');
+            document.getElementById('timing-container').classList.add('hidden');
+
+            const choicesPanel = document.getElementById('game-choices');
+            choicesPanel.innerHTML = '';
+
+            if (stage.type === 'drape') {
+                document.getElementById('drape-container').classList.remove('hidden');
+                const face = document.getElementById('face-preview');
+                face.style.backgroundColor = stage.faceColor;
+                
+                // 첫 번째 컬러를 기본 색으로 세팅
+                const drapeBar = document.getElementById('drape-color-bar');
+                drapeBar.style.backgroundImage = stage.options[0].bg;
+
+                stage.options.forEach((opt, idx) => {
+                    const btn = document.createElement('button');
+                    btn.className = "p-4 border border-gray-100 rounded-2xl bg-white shadow hover:shadow-md transition text-left flex flex-col items-center justify-between";
+                    btn.innerHTML = `
+                        <div class="w-full h-8 rounded-lg mb-2" style="background: ${opt.bg}"></div>
+                        <span class="text-xs font-bold text-gray-700">${opt.text}</span>
+                    `;
+                    btn.onmouseenter = () => {
+                        drapeBar.style.backgroundImage = opt.bg;
+                        face.style.backgroundColor = opt.previewBg;
+                    };
+                    btn.onclick = () => selectOption(opt);
+                    choicesPanel.appendChild(btn);
+                });
+
+            } else if (stage.type === 'match') {
+                document.getElementById('match-container').classList.remove('hidden');
+                document.getElementById('target-color-box').style.backgroundColor = stage.targetColor;
+                
+                // 초기 블렌드 상태 세팅
+                document.getElementById('blend-color-box').style.backgroundColor = stage.options[0].blendBg;
+
+                stage.options.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.className = "p-4 border border-gray-100 rounded-2xl bg-white shadow hover:shadow-md transition text-left flex flex-col items-center justify-between";
+                    btn.innerHTML = `
+                        <div class="w-full h-8 rounded-lg mb-2" style="background-color: ${opt.blendBg}"></div>
+                        <span class="text-xs font-bold text-gray-700">${opt.text}</span>
+                    `;
+                    btn.onmouseenter = () => {
+                        document.getElementById('blend-color-box').style.backgroundColor = opt.blendBg;
+                    };
+                    btn.onclick = () => selectOption(opt);
+                    choicesPanel.appendChild(btn);
+                });
+
+            } else if (stage.type === 'timing') {
+                document.getElementById('timing-container').classList.remove('hidden');
+                document.getElementById('timing-result-text').innerText = "";
+                startTimingGame();
+
+                stage.options.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.className = "p-4 border border-gray-100 bg-white rounded-2xl shadow hover:shadow-md transition text-center flex items-center justify-center";
+                    btn.innerHTML = `<span class="text-xs font-bold text-gray-700">${opt.text}</span>`;
+                    btn.onclick = () => {
+                        skinScores[opt.skin]++;
+                        nextStage();
+                    };
+                    choicesPanel.appendChild(btn);
+                });
+            }
+        }
+
+        // 타이밍 루프
+        function startTimingGame() {
+            timingPos = 0;
+            timingDirection = 1;
+            const pointer = document.getElementById('timing-pointer');
+            
+            timingInterval = setInterval(() => {
+                timingPos += 2 * timingDirection;
+                if (timingPos >= 100) {
+                    timingPos = 100;
+                    timingDirection = -1;
+                } else if (timingPos <= 0) {
+                    timingPos = 0;
+                    timingDirection = 1;
+                }
+                pointer.style.left = timingPos + '%';
+            }, 30);
+        }
+
+        function catchTiming() {
+            clearInterval(timingInterval);
+            const resText = document.getElementById('timing-result-text');
+            // 녹색 세이프 존은 40% ~ 60%
+            if (timingPos >= 40 && timingPos <= 60) {
+                resText.innerText = "🎯 밀착 퍼펙트 타점 매치! (복합성 유력)";
+                resText.className = "text-xs font-bold mt-4 text-green-500";
+                skinScores.complex += 2;
+            } else if (timingPos < 40) {
+                resText.innerText = "💧 기름기가 메마른 상태 (건성 유력)";
+                resText.className = "text-xs font-bold mt-4 text-amber-500";
+                skinScores.dry += 2;
+            } else {
+                resText.innerText = "⚡ 과다 분비 타점 터치 (지성 유력)";
+                resText.className = "text-xs font-bold mt-4 text-rose-500";
+                skinScores.oily += 2;
+            }
+        }
+
+        function selectOption(opt) {
+            if (opt.score) {
+                for (let k in opt.score) {
+                    scores[k] += opt.score[k];
+                }
+            }
+            if (opt.skin) {
+                skinScores[opt.skin] += 2;
+            }
+            nextStage();
+        }
+
+        function nextStage() {
+            currentStep++;
+            if (currentStep < stages.length) {
+                loadStage();
+            } else {
+                showGameResult();
+            }
+        }
+
+        function showGameResult() {
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+
+            // 퍼스널 컬러 판정 로직
+            let finalColor = "spring";
+            const isWarm = scores.warm >= scores.cool;
+            if (isWarm) {
+                finalColor = (scores.spring >= scores.autumn) ? "spring" : "autumn";
+            } else {
+                finalColor = (scores.summer >= scores.winter) ? "summer" : "winter";
+            }
+
+            // 피부 타입 판정 로직
+            let finalSkin = "complex";
+            const maxSkin = Math.max(skinScores.dry, skinScores.oily, skinScores.complex);
+            if (skinScores.dry === maxSkin) finalSkin = "dry";
+            else if (skinScores.oily === maxSkin) finalSkin = "oily";
+            else finalSkin = "complex";
+
+            const cData = colorMapping[finalColor];
+            const sData = skinMapping[finalSkin];
+
+            // 헤더 UI 컬러 스타일링
+            const header = document.getElementById('result-header');
+            header.style.backgroundColor = cData.bg;
+
+            document.getElementById('result-type').innerText = cData.name;
+            document.getElementById('result-desc').innerText = cData.desc;
+            document.getElementById('res-skin-badge').innerText = sData.name;
+
+            // 정밀 진단서 탭 바인딩
+            document.getElementById('ana-color').innerText = cData.analysis;
+            document.getElementById('ana-skin').innerText = sData.analysis;
+            document.getElementById('ana-care').innerText = sData.care;
+
+            // 팔레트 칩 렌더링
+            const palette = document.getElementById('res-palette');
+            palette.innerHTML = '';
+            cData.palette.forEach(c => {
+                const div = document.createElement('div');
+                div.className = "w-10 h-10 rounded-xl border border-white shadow-sm flex-shrink-0";
+                div.style.backgroundColor = c;
+                palette.appendChild(div);
+            });
+
+            // 매칭 정보 바인딩
+            document.getElementById('res-texture').innerText = sData.texture;
+            document.getElementById('res-point').innerText = cData.point;
+            document.getElementById('res-cheek').innerText = cData.cheek;
+
+            // 스타일링 바인딩
+            document.getElementById('sty-best').innerText = cData.best;
+            document.getElementById('sty-worst').innerText = cData.worst;
+
+            switchTab('analysis');
+        }
+
+        function switchTab(id) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => {
+                b.classList.remove('text-indigo-600', 'border-indigo-600');
+                b.classList.add('text-gray-400', 'border-transparent');
+            });
+            document.getElementById(`content-${id}`).classList.add('active');
+            const btn = document.getElementById(`tab-${id}`);
+            btn.classList.add('text-indigo-600', 'border-indigo-600');
+            btn.classList.remove('text-gray-400', 'border-transparent');
+        }
+
+        function resetGame() {
+            clearInterval(timingInterval);
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('start-screen').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
